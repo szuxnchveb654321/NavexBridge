@@ -13,5 +13,5 @@
     "MappingTheRealm",
     "IPC"
   ],
-  "Changelog": "1.1.0: add automatic city Sprint (GeneralAction 4) and Peloton (Action 7557) while Navex is actively moving on foot in main cities/urban hubs with an aethernet network; out of combat, on foot, at least 8 yalms destination distance, with independent /nxb toggles (both default on). Requires MCH/role action Peloton for that buff. 1.0.2: main-city gateway transfer for open-world return to aethernet-only districts. 1.0.1: auto-mount before Hybrid moves; avoids Navex Takeoff stall when unmounted."
+  "Changelog": "1.0.0: first public release by Xxqt. Unified vnavmesh/Ariadne/MappingTheRealm compatibility over Navex; identity presences and one-package installer; offline ENPC/EOBJ and aetheryte catalogs; partial-route interaction fallback; auto-mount; main-city gateway transfers; automatic city Sprint and Peloton."
 }
