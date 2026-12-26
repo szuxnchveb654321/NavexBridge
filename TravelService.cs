@@ -325,8 +325,7 @@ internal sealed class TravelService
                     {
                         if (options?.UseAetherytes == false || !_lifestream.IsAvailable())
                             continue;
-                        if (FindTeleportCandidates(placement.TerritoryId, options).Count == 0 &&
-                            FindAethernetRoutes(placement.TerritoryId, options, placement.Position).Count == 0)
+                        if (!IsReachableByLifestream(placement.TerritoryId, options, placement.Position))
                             continue;
                         // No offline travel-cost table here: same-territory placements
                         // win, other reachable territories follow in index order.
@@ -480,8 +479,7 @@ internal sealed class TravelService
                     if (placement.TerritoryId == here)
                         score = Vector3.DistanceSquared(player, placement.Position);
                     else if (options?.UseAetherytes != false && _lifestream.IsAvailable() &&
-                             (FindTeleportCandidates(placement.TerritoryId, options).Count > 0 ||
-                              FindAethernetRoutes(placement.TerritoryId, options, placement.Position).Count > 0))
+                             IsReachableByLifestream(placement.TerritoryId, options, placement.Position))
                         score = 1_000_000d + placement.TerritoryId;
                     else
                         continue;
@@ -995,6 +993,34 @@ internal sealed class TravelService
             return;
         }
 
+        // An open-world zone is not on the target city's aethernet group, so the
+        // same-city lookup above finds nothing. Teleport to the main-city hub
+        // that owns the target district's aethernet group, then use the existing
+        // shard-to-shard transfer there (e.g. Western Thanalan 140 -> Ul'dah
+        // Steps of Nald 130 via Ul'dah main aetheryte 9 -> Steps of Thal 131).
+        var gateways = FindGatewayAethernetHubs(targetTerritory, options);
+        foreach (var gateway in gateways)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!_lifestream.Teleport(gateway.Id, 0))
+            {
+                await Task.Delay(100, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            if (_active is { } activeGatewayRoute)
+                activeGatewayRoute.UsedLifestream = true;
+            _log.Information(
+                $"[NavexBridge] Gateway aetheryte {gateway.Id} in territory {gateway.Territory} owns target aethernet group {gateway.Group} for territory {targetTerritory}; teleporting through Lifestream.");
+            await WaitForTerritoryAsync(gateway.Territory, null, ct).ConfigureAwait(false);
+
+            var gatewayRoutes = FindAethernetRoutes(targetTerritory, options, finalPosition);
+            if (gatewayRoutes.Count == 0)
+                continue;
+            await TeleportViaAethernetAsync(gatewayRoutes, targetTerritory, options, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (candidates.Count == 0)
             throw new NotSupportedException(
                 $"No normal aetheryte or same-city aethernet shard targeting territory {targetTerritory} was found (or all are excluded). Local Navex cannot cross zones without a Lifestream transport route.");
@@ -1259,8 +1285,7 @@ internal sealed class TravelService
             return true;
         if (options?.UseAetherytes == false || !_lifestream.IsAvailable())
             return false;
-        return FindTeleportCandidates(territory, options).Count > 0 ||
-               FindAethernetRoutes(territory, options, position).Count > 0;
+        return IsReachableByLifestream(territory, options, position);
     }
 
     private int FindClosestDestinationCore((uint TerritoryId, Vector3 Position)[] destinations)
@@ -1288,9 +1313,7 @@ internal sealed class TravelService
                 // Without an offline cost model we only can tell whether this
                 // territory is reachable via a Lifestream aetheryte. Rank those
                 // after all same-territory destinations and tie-break by order.
-                if (!_lifestream.IsAvailable() ||
-                    (FindTeleportCandidates(territory, null).Count == 0 &&
-                     FindAethernetRoutes(territory, null, position).Count == 0))
+                if (!_lifestream.IsAvailable() || !IsReachableByLifestream(territory, null, position))
                     continue;
                 score = 1_000_000d;
             }
@@ -1503,6 +1526,50 @@ internal sealed class TravelService
         }
         return result;
     }
+
+    /// <summary>
+    /// Returns main-city aetherytes whose aethernet group matches a grouped node
+    /// in the target territory. These are intermediate Lifestream teleports for
+    /// targets in a city district that has no main aetheryte of its own.
+    /// </summary>
+    private List<AetheryteNode> FindGatewayAethernetHubs(uint targetTerritory, MappingOptions? options)
+    {
+        var result = new List<AetheryteNode>();
+        try
+        {
+            if (options?.UseAethernet == false || options?.UseAetherytes == false)
+                return result;
+
+            HashSet<uint>? excluded = null;
+            if (options?.ExcludedAetheryteIds is { Length: > 0 } excludedIds)
+                excluded = new HashSet<uint>(excludedIds);
+
+            var targetGroups = GetAethernetNodes(targetTerritory)
+                .Select(n => n.Group)
+                .Where(group => group != 0)
+                .Distinct()
+                .OrderBy(group => group);
+            foreach (var group in targetGroups)
+            {
+                foreach (var node in _aetherytes.Value.MainNodesInGroup(group))
+                {
+                    if (excluded?.Contains(node.Id) == true || !IsUsablePosition(node.Position))
+                        continue;
+                    result.Add(new AetheryteNode(node.Id, node.TerritoryId, node.Position, node.Group));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warning(ex, $"[NavexBridge] gateway aetheryte lookup for territory {targetTerritory} failed: {ex.Message}");
+        }
+        return result;
+    }
+
+    private bool IsReachableByLifestream(uint territory, MappingOptions? options, Vector3? finalPosition)
+        => FindTeleportCandidates(territory, options).Count > 0 ||
+           FindAethernetRoutes(territory, options, finalPosition).Count > 0 ||
+           FindGatewayAethernetHubs(territory, options).Count > 0;
 
     private float InteractionRange(float requested)
         => requested > 0f ? requested : DefaultInteractRangeInYalms;

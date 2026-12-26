@@ -17,16 +17,31 @@ internal sealed class MtrAetheryteIndex
     public readonly record struct Node(uint Id, uint Group, uint TerritoryId, Vector3 Position, bool IsMain);
 
     private readonly Dictionary<uint, Node[]> _byTerritory;
+    private readonly Node[] _allNodes;
 
     private MtrAetheryteIndex(Dictionary<uint, List<Node>> byTerritory)
     {
         _byTerritory = byTerritory.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray());
+        _allNodes = _byTerritory.Values.SelectMany(nodes => nodes).ToArray();
     }
 
-    public int Count => _byTerritory.Values.Sum(nodes => nodes.Length);
+    public int Count => _allNodes.Length;
 
     public IReadOnlyList<Node> InTerritory(uint territoryId)
         => _byTerritory.TryGetValue(territoryId, out var nodes) ? nodes : Array.Empty<Node>();
+
+    /// <summary>
+    /// Main-city aetherytes that own the given city aethernet group. District
+    /// territories such as Ul'dah's Steps of Thal (131) only contain group
+    /// shards; their gateway is the main aetheryte in the sibling city zone.
+    /// </summary>
+    public IReadOnlyList<Node> MainNodesInGroup(uint group)
+        => group == 0
+            ? Array.Empty<Node>()
+            : _allNodes.Where(n => n.IsMain && n.Group == group)
+                .OrderBy(n => n.TerritoryId)
+                .ThenBy(n => n.Id)
+                .ToArray();
 
     public static MtrAetheryteIndex Load()
     {

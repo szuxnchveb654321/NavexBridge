@@ -2,6 +2,16 @@
 
 本项目遵循阶段迭代，版本号在首次公开发布时统一为 **1.0.0**（上一内部版本为 0.2.11）。
 
+## 1.0.2 — 2026-12-27（野外往返主城城区：主城枢纽中转）
+
+作者：**Xxqt**
+
+- 实机日志：QST 任务 571 在西萨纳兰（140）完成战斗后要求返回乌尔达哈来生回廊（131）；旧版只检查目标区直达主以太或当前区同组城内以太，140 与 131 无交集，抛 `No normal aetheryte or same-city aethernet shard targeting territory 131 was found`，QST 停住。
+- `MtrAetheryteIndex.MainNodesInGroup(group)` 反查拥有目标 AethernetGroup 的主城主以太；`TravelService.FindGatewayAethernetHubs` 在直达/当前同城路线不可用时规划一次主城枢纽中转：`Lifestream.Teleport(9,0)` → 到达乌尔达哈 130 → `AethernetTeleportById` 到 131 分站 → Navex 走最后一段。
+- `CanReachCore`、`FindClosestDestinationCore`、最近 EOBJ/交互物候选统一纳入枢纽可达性；尊重 `UseAethernet=false` 与 `ExcludedAetheryteIds`。
+- 目录全量检查：全部 5 个没有主以太的 territory 均有主城枢纽；140 → 131 路线离线模拟通过。编译 0 警告 0 错误，发布包 `NavexBridge-1.0.2.zip`。尚待游戏内重载回归。
+- 同时记录 1.0.1 实机验证结果：自动召唤坐骑成功，Navex Hybrid 连续 Takeoff/Fly 约 26.3 秒飞行 493 yalm 到达 1.0.0 的野外目标；QST 战斗阶段连续切换怪物目标是 Questionable 的 BossMod 战斗模块，不是 NavexBridge 设置目标。
+
 ## 1.0.1 — 2026-12-27（Hybrid 自动上坐骑 / Takeoff 卡死修复）
 
 作者：**Xxqt**
@@ -10,7 +20,7 @@
 - 新增 `MountService`：在 MTR Hybrid 移动前，于框架线程调用 `ActionManager.UseAction(ActionType.GeneralAction, 9)`（坐骑轮盘），最多等待 8 秒并记录每次尝试；成功后稳定 350 ms 再交给 Navex，失败则自动降级 Ground，避免无提示卡死。
 - 自动上坐骑只针对 MappingTheRealm 路线（含 QST/ADT 的 Travel）；显式 Ground 或禁用坐骑/飞行的选项不受影响。
 - 增补 `Navex move plan=... state/step/action/player/elapsed` 诊断日志，每 2 秒及状态/步骤变化时输出，便于区分 Navex 计划停滞与等待网格。
-- 编译 0 警告 0 错误；发布包 `NavexBridge-1.0.1.zip`。自动上坐骑尚待更新 DLL 后实机回归确认。
+- 编译 0 警告 0 错误；发布包 `NavexBridge-1.0.1.zip`。实机回归：坐骑轮盘于 1882 ms 内成功召唤，Navex plan 54 从 Takeoff 转入 Fly 并到达目标。
 
 ## 1.0.0 — 2026-12-27（首次公开发布）
 
