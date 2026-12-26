@@ -396,17 +396,26 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 
 环境：Windows、.NET SDK 10、可访问 NuGet（`Dalamud.CN.NET.Sdk 15.0.0`）。运行时不需要 SDK，只有开发者构建需要。
 
+在仓库根目录可分别构建三个工程：
+
 ```powershell
-# 在仓库根目录
-dotnet build .\Presence\vnavmesh\vnavmesh.csproj -c Release
-dotnet build .\Presence\MappingTheRealm\MappingTheRealm.csproj -c Release
-dotnet build .\NavexBridge.csproj -c Release
+dotnet build .\src\NavexBridge\NavexBridge.csproj -c Release
+dotnet build .\src\Presence\vnavmesh\vnavmesh.csproj -c Release
+dotnet build .\src\Presence\MappingTheRealm\MappingTheRealm.csproj -c Release
 ```
 
-- 主插件输出：`bin\Release\NavexBridge.dll`（SDK 同时生成 `bin\Release\NavexBridge\latest.zip`，只含主插件，不含安装器和占位）。
-- 占位输出：`Presence\vnavmesh\bin\Release\`、`Presence\MappingTheRealm\bin\Release\`。
-- 完整发布包需用 SDK 生成的 `bin\Release\NavexBridge\NavexBridge.json`（含 AssemblyVersion/DalamudApiLevel）替换项目根的源 manifest 后与两个占位、安装脚本、README 一并打成 zip。
-- 源码中的 `mtr-index.tsv.gz`、`mtr-aetherytes.tsv` 是预导出资源，构建不需要游戏客户端。
+也可以一条命令完成构建并生成统一发布包：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
+# 如果 dotnet 不在 PATH 中：
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1 -Dotnet D:\path\to\dotnet.exe
+```
+
+- 发布脚本 `scripts\build-release.ps1` 会构建三个工程，按运行时布局暂存主插件、两个占位、安装器和文档，生成 `dist\NavexBridge-<版本>.zip` 并输出 SHA-256；不会修改源文件。
+- 主插件输出：`src\NavexBridge\bin\Release\NavexBridge.dll`（SDK 同时生成 `src\NavexBridge\bin\Release\NavexBridge\latest.zip`，只含主插件，不含安装器和占位）。脚本使用 SDK 生成的 `src\NavexBridge\bin\Release\NavexBridge\NavexBridge.json` 作为包内 manifest。
+- 占位输出：`src\Presence\vnavmesh\bin\Release\`、`src\Presence\MappingTheRealm\bin\Release\`。
+- 离线目录与内嵌资源位于 `src\NavexBridge\Data\`；构建不需要游戏客户端或 `_research` 参考源码。
 
 ---
 
@@ -414,24 +423,39 @@ dotnet build .\NavexBridge.csproj -c Release
 
 ```text
 NavexBridge/
-├─ NavexBridge.csproj / NavexBridge.json   主插件工程与源 manifest
-├─ Plugin.cs                               Dalamud 生命周期、所有权巡检、/nxb 命令
-├─ VnavmeshFacade.cs                       vnavmesh.* IPC 兼容
-├─ AriadneFacade.cs                        Ariadne.* 基础兼容
-├─ MappingTheRealmFacade.cs                MappingTheRealm.* API 9 注册
-├─ TravelService.cs                        MTR 路线状态机、跨区/换乘、交互回退
-├─ PlanService.cs / MoveService.cs         Navex 规划/移动薄封装
-├─ MtrPlaceIndex.cs / MtrAetheryteIndex.cs 内嵌离线目录读取
-├─ CitySpeedService.cs 主城自动冲刺 / 速行（ActionManager 可用状态检查与施放）
-├─ Ipc/NavexIpc.cs                         Navex IPC 订阅
-├─ Ipc/LifestreamIpc.cs                    Lifestream IPC 订阅
-├─ Ipc/MappingTheRealmTypes.cs             API 9 DTO（MovementOptions 等）
-├─ mtr-index.tsv.gz                        ENPC/EOBJ 离线摆放表
-├─ mtr-aetherytes.tsv                      主以太/城内分站目录
-├─ Presence/                               两个身份占位工程
-├─ install.cmd / install.ps1 / uninstall.cmd  安装/卸载脚本
 ├─ README.md / CHANGELOG.md
-└─ dist/                                   本地打包产物（不纳入源码版本控制）
+├─ src/
+│  ├─ NavexBridge/
+│  │  ├─ NavexBridge.csproj / NavexBridge.json  主插件工程与源 manifest
+│  │  ├─ Plugin.cs                              Dalamud 生命周期、所有权巡检、/nxb 命令
+│  │  ├─ BridgeConfig.cs / ConfigWindow.cs      配置持久化与 /nxb 中控窗口
+│  │  ├─ Facades/
+│  │  │  ├─ VnavmeshFacade.cs                   vnavmesh.* IPC 兼容
+│  │  │  ├─ AriadneFacade.cs                    Ariadne.* 基础兼容
+│  │  │  └─ MappingTheRealmFacade.cs            MappingTheRealm.* API 9 注册
+│  │  ├─ Services/
+│  │  │  ├─ PlanService.cs / MoveService.cs     Navex 规划/移动薄封装
+│  │  │  ├─ TravelService.cs                    MTR 路线状态机、跨区/换乘、交互回退
+│  │  │  ├─ MountService.cs                     未骑乘时自动召唤坐骑
+│  │  │  └─ CitySpeedService.cs                 主城自动冲刺 / 速行
+│  │  ├─ Data/
+│  │  │  ├─ MtrPlaceIndex.cs                    内嵌 ENPC/EOBJ 离线目录读取
+│  │  │  ├─ MtrAetheryteIndex.cs                内嵌以太节点目录读取
+│  │  │  ├─ mtr-index.tsv.gz                    ENPC/EOBJ 离线摆放表
+│  │  │  └─ mtr-aetherytes.tsv                  主以太/城内分站目录
+│  │  └─ Ipc/
+│  │     ├─ NavexIpc.cs                         Navex IPC 订阅
+│  │     ├─ LifestreamIpc.cs                    Lifestream IPC 订阅
+│  │     └─ MappingTheRealmTypes.cs             API 9 DTO（MovementOptions 等）
+│  └─ Presence/
+│     ├─ vnavmesh/                              vnavmesh 身份占位工程
+│     └─ MappingTheRealm/                       MappingTheRealm 身份占位工程
+├─ installer/
+│  ├─ install.cmd / install.ps1                 统一安装器（无需 Python）
+│  └─ uninstall.cmd                             卸载入口
+├─ scripts/
+│  └─ build-release.ps1                         构建三工程并打包统一 zip
+└─ dist/                                        本地发布产物（不纳入版本控制）
 ```
 
 ---

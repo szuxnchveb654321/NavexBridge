@@ -1,4 +1,4 @@
-﻿<Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
+<Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>1.0.0.0</Version>
     <AssemblyName>NavexBridge</AssemblyName>
@@ -9,13 +9,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
-    <!-- Cloned upstream sources for reference only; never compile them into the bridge. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);_research\**;Presence\**;presence\**;dist\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <!-- Offline ENPC/EOBJ placements exported from MappingTheRealm's embedded snapshot. -->
-    <EmbeddedResource Include="mtr-index.tsv.gz" LogicalName="NavexBridge.mtr-index.tsv.gz" />
+    <EmbeddedResource Include="Data\mtr-index.tsv.gz" LogicalName="NavexBridge.mtr-index.tsv.gz" />
     <!-- Offline aetherytes + city-aethernet shards exported from the same snapshot. -->
-    <EmbeddedResource Include="mtr-aetherytes.tsv" LogicalName="NavexBridge.mtr-aetherytes.tsv" />
+    <EmbeddedResource Include="Data\mtr-aetherytes.tsv" LogicalName="NavexBridge.mtr-aetherytes.tsv" />
   </ItemGroup>
 </Project>

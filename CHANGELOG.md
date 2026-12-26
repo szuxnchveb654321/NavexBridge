@@ -10,6 +10,7 @@
 - `MappingTheRealm.*` 高层兼容实现路线状态机、PathTo/PathToInteractable*/PathToEnpc/FollowObject/CanReach/FindClosestDestination、状态与版本门（含 `ApiVersion=9`、`IsReady` 等）。
 - 内置两个只提供“已加载身份”的伴随占位插件（InternalName：`vnavmesh`、`MappingTheRealm`），满足 QST/ADT 等按 Dalamud 已加载插件列表进行的依赖检查；它们不提供寻路。生产环境的原版 vnavmesh / Ariadne / MappingTheRealm 应禁用或卸载。
 - 主插件作者为 `Xxqt`。
+- 仓库维护：源码按职责整理到 `src/NavexBridge/`（`Facades`、`Services`、`Data`、`Ipc`）与 `src/Presence/`，安装器移入 `installer/`，新增 `scripts/build-release.ps1` 一键构建并打包；运行发布 zip 的内部布局保持不变。
 
 ### 安装与中控
 
