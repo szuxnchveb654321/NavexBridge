@@ -112,6 +112,22 @@ internal sealed class ConfigWindow : Window
         }
 
         ImGui.Separator();
+        ImGui.Text("主城自动加速（仅 Navex 正在移动时）");
+        var citySprint = _config.AutoCitySprint;
+        if (ImGui.Checkbox("自动使用冲刺 / Sprint（冷却完成后再次自动使用）", ref citySprint))
+        {
+            _config.AutoCitySprint = citySprint;
+            _save();
+        }
+        var cityPeloton = _config.AutoCityPeloton;
+        if (ImGui.Checkbox("自动使用速行 / Peloton（仅能使用该技能的职业生效）", ref cityPeloton))
+        {
+            _config.AutoCityPeloton = cityPeloton;
+            _save();
+        }
+        ImGui.TextWrapped("生效条件：主城/带以太网城区、步行、脱战、Navex 计划正在移动且终点直线距离至少 8 yalm。上坐骑、飞行、小范围挪步和战斗中不会使用。");
+
+        ImGui.Separator();
         ImGui.Text("当前会话");
         ImGui.BeginDisabled(!ready);
         if (ImGui.Button("热重载 Navex 网格"))

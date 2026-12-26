@@ -2,7 +2,7 @@
 
 **让只认 vnavmesh / Ariadne / MappingTheRealm 的 FFXIV 插件，统一使用 Navex 寻路。**
 
-> 当前版本：**1.0.2** · 作者：**Xxqt** · 运行环境：FFXIV + Dalamud（API 15）· 平台：Windows
+> 当前版本：**1.1.0** · 作者：**Xxqt** · 运行环境：FFXIV + Dalamud（API 15）· 平台：Windows
 
 NavexBridge 是一个 Dalamud 插件兼容层。它不自己生成导航网格、不算路、也不直接推角色，而是把其他插件发来的寻路请求翻译给 **Navex** 的 `Plan.*` / `Move.*` IPC；涉及跨地图时，再通过 **Lifestream** 的传送 IPC 完成区域切换。
 
@@ -63,15 +63,18 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 | 跨区路线 | 目标区有主以太之光：`Lifestream.Teleport` → 等切区 → Navex 走剩余路程。目标区没有主以太之光（典型：乌尔达哈 131）：优先使用当前区的同组**同城以太网**；若当前在野外或其他主城（1.0.2，如西萨纳兰 140），先传送到拥有目标以太组的**主城枢纽**（id 9，乌尔达哈 130），再换乘城内以太网到目标城区（131），最后继续 Navex 寻路。 |
 | 交互点可达性回退 | 静态 NPC/交互物坐标可能落在不可行走的柜台/道具里，或位于另一层。对 `PathStatus=Partial`：先试 Ground；失败时利用 Navex 给出的**最远可达端点**（3 yalm 内）；再不行就在目标附近做环形采样+地面吸附+逐个 `Plan.Create` 探测，直接找到可达的 Partial 端点或可行走落点。 |
 | 无 Python 安装器 | 发布 zip 包含主插件、两个占位、`install.cmd` / `install.ps1` / `uninstall.cmd`。安装只是 Windows PowerShell 5.1 脚本，不需要 Python、Node、.NET SDK；自动备份配置、迁移旧 dev 条目、登记三个插件并启用。 |
-| `/nxb` 中控窗口 | 查看 Navex/Lifestream/网格/路线/占位加载状态；开关三套兼容接口；调整寻路超时、容差、MTR 路线超时；热重载/重建网格、取消寻路、停止移动。 |
+| `/nxb` 中控窗口 | 查看 Navex/Lifestream/网格/路线/占位加载状态；开关三套兼容接口；调整寻路超时、容差、MTR 路线超时；开关主城自动冲刺/速行；热重载/重建网格、取消寻路、停止移动。 |
 | 自动上坐骑（1.0.1） | 当玩家步行且所在区域可飞行时，MTR 路线进入 Hybrid 前会在框架线程使用坐骑轮盘（GeneralAction 9）自动召唤坐骑并等待骑乘状态；8 秒内失败则记录原因并降级为 Ground，不再让 Navex 在 Takeoff 空等。 |
 | 野外往返主城城区（1.0.2） | 目标城区没有主以太、玩家又不在同一组城内以太网时，自动选择拥有目标组的主城枢纽完成一次 Lifestream 中转，再走城内以太网。修复 QST 从西萨纳兰（140）返回乌尔达哈来生回廊（131）时报 `No normal aetheryte or same-city aethernet shard ...` 的路线缺口。 |
+| 主城自动加速（1.1.0） | NavexBridge 管理的移动正在执行时，若处于有城内以太网的城区、步行、脱战且终点直线距离至少 8 yalm，自动使用 **冲刺 Sprint**（`GeneralAction 4`）与 **速行 Peloton**（`Action 7557`，仅学会该技能的职业生效）。骑乘/飞行、战斗、忙碌、短距离挪步不施放；冷却结束仍在移动会自动再用。`/nxb` 可分别关闭。 |
 
 **1.0.0 的发布整理：** 作者统一为 Xxqt，版本升级为 1.0.0，整理公开文档、更新日志和源码仓库忽略规则。
 
 **1.0.1 的实机修复：** 解决玩家未骑乘时 Navex Hybrid 计划停在 Takeoff 不动的根因（Navex 不会自己召唤坐骑），已在游戏内验证自动上坐骑并飞行到达。
 
 **1.0.2 的实机修复：** 修复从野外/其他城市返回无主以太的分组城区时无法规划跨区路线的问题，新增主城枢纽中转。详见 8.5。
+
+**1.1.0 新增：** 主城自动加速（冲刺 / 速行），详见 6.1。
 
 ---
 
@@ -130,7 +133,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 
 ### 5.1 下载
 
-在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.0.2.zip`**（不要只下载源码 zip）。
+在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.1.0.zip`**（不要只下载源码 zip）。
 
 统一包内包含：
 
@@ -145,7 +148,7 @@ README.md
 ### 5.2 安装步骤
 
 1. **完全退出游戏**（不是回主菜单；任务管理器里也不能有 `ffxiv_dx11.exe`）。请在退出后再启动安装器。
-2. 将 `NavexBridge-1.0.2.zip` **解压到任意文件夹**（不要在压缩包里直接双击）。
+2. 将 `NavexBridge-1.1.0.zip` **解压到任意文件夹**（不要在压缩包里直接双击）。
 3. 双击解压目录里的 **`install.cmd`**。
    - 不需要管理员权限，不需要手工运行 PowerShell 脚本，不需要改系统执行策略。
    - 如果检测到游戏仍在运行，会提示并拒绝修改配置。
@@ -188,6 +191,8 @@ README.md
 - 单次寻路超时：15000 ms
 - 默认终点容差：0.25 yalm（传给 Navex `Move.To` 的终点范围；`Path.SetTolerance` 也调整这个值）
 - MTR 整条路线超时：600 秒
+- 主城自动冲刺（Sprint）：**开**
+- 主城自动速行（Peloton）：**开**
 
 `/nxb` 里的三套接口开关**修改后要重载 NavexBridge 才生效**（`/xlplugins` 重载或重启游戏）。如果你保留了某个原提供方并想让它负责那套接口，就关掉本桥对应开关后重载。
 
@@ -198,6 +203,22 @@ README.md
 - **停止移动**：调用 Navex `Move.Stop`
 - `AutoLoad` / `AlignCamera`：纯状态位模拟，仅供读取这些设置的消费者查询；不影响 Navex 本身行为
 - 状态区显示 Navex IPC 可达性、网格构建、Lifestream 连接、当前移动/MTR 路线及占位是否已加载
+
+### 6.1 主城自动加速（1.1.0）
+
+在 `/nxb` 中新增以下两个开关（默认均开启，修改后即时生效，不需要重载）：
+
+- **自动使用冲刺 / Sprint**：在冲刺冷却结束后，若仍在主城内自动移动，自动再次使用。
+- **自动使用速行 / Peloton**：仅对已学会该技能的职业生效；其他职业不会施放，也不会影响移动或模拟器。
+
+触发条件：
+
+1. 当前位于具有城内以太网的城市或城区（内嵌目录中该 territory 含非零 AethernetGroup 节点，如乌尔达哈各区、格里达尼亚各区、利姆萨·罗敏萨各区等；野外和只有主以太的聚落不算）。
+2. NavexBridge 管理的 Navex 移动计划正在实际执行（`state=Moving`），包括 MTR Travel、vnavmesh `Path.MoveTo` 等；仅处于规划中、暂停或等待时不会施放。
+3. 玩家处于**步行、脱战**状态，没有骑乘/飞行，也不在切区或交互忙碌状态。
+4. 当前计划终点与玩家的直线距离至少 **8 yalm**，避免为两步路的短距离交互浪费冷却。
+
+不会监控或干涉手动走路，也不会干涉其他插件绕过 NavexBridge 直接发给 Navex 的移动。成功施放时日志会出现 `City speed: used Sprint/冲刺 (GeneralAction 4).` 或 `City speed: used Peloton/速行 (Action 7557).`；进入加速监控状态时会出现 `City speed active in territory ...`。如果技能在冷却、动画锁定或职业没有速行，会按行动状态静默等待下次重试。该功能依赖 `ActionManager.GetActionStatus/UseAction` 直接调用游戏动作，因此与坐骑轮盘类似，属于客户端模组功能；使用风险请自行评估。
 
 ---
 
@@ -353,8 +374,9 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 6. `GetMenders`/`PathToHousingPlot`/`PathToNearestMender`/`TravelToVesperBay` 未实现；`GetUnlocks` 空。
 7. 部分消费方可能不只用已加载 InternalName 检查，还会检查强类型 DLL/缓存/版本/内部对象，这类检查本桥不能保证通过。
 8. 本发布不附带自研寻路算法；所有移动依赖 Navex，所有跨区依赖 Lifestream。请遵守 FFXIV 用户协议及第三方插件相关规定，自行评估使用风险。
+9. **主城自动加速只跟随 NavexBridge 管理的移动**：手动走路、其他插件绕过本桥直接调用 Navex 的移动不会触发。自动速行依赖职业已学会 Peloton；8 yalm 距离门槛、城市范围和脱战/步行条件是为节省冷却而设的近似策略，不保证每个城区每一步都使用加速。
 
-**验证状态（1.0.1）：** 编译 0 警告 0 错误。实机日志已验证：QST/ADT 读到的 IPC 能到达本桥；原版关闭后占位可通过依赖检查；0.2.9/0.2.10 的城内换乘、Partial 端点利用有游戏内成功日志（130→131，以及 1.97 yalm 的 Partial 端点）。1.0.1 的自动上坐骑与飞行已实机回归：QST 571 在 140 自动召唤坐骑后由 Navex Hybrid 连续 Takeoff/Fly 并到达目标（约 26.3 秒、493 yalm）。**1.0.2 验证状态：** 编译 0 警告 0 错误，内嵌目录全量枢纽可解析与 140 → 131 路径模拟通过；当前实机日志先复现了旧版返程 NotSupportedException，1.0.2 的主城枢纽中转尚待重载后的实机回归。如果遇到问题请附 `/xllog` 中的 `NavexBridge` 日志。
+**验证状态（1.0.1）：** 编译 0 警告 0 错误。实机日志已验证：QST/ADT 读到的 IPC 能到达本桥；原版关闭后占位可通过依赖检查；0.2.9/0.2.10 的城内换乘、Partial 端点利用有游戏内成功日志（130→131，以及 1.97 yalm 的 Partial 端点）。1.0.1 的自动上坐骑与飞行已实机回归：QST 571 在 140 自动召唤坐骑后由 Navex Hybrid 连续 Takeoff/Fly 并到达目标（约 26.3 秒、493 yalm）。**1.0.2 验证状态：** 编译 0 警告 0 错误，内嵌目录全量枢纽可解析与 140 → 131 路径模拟通过；当前实机日志先复现了旧版返程 NotSupportedException，1.0.2 的主城枢纽中转尚待重载后的实机回归。**1.1.0 验证状态：** 编译 0 警告 0 错误（`CitySpeedService` 针对 Dalamud API 15 的 `ActionManager.GetActionStatus/UseAction` 编译通过）；内嵌目录检查 20 个有城内以太网的 territory。自动冲刺/速行为本次新增，尚待本次重载后的实机验证。如果遇到问题请附 `/xllog` 中的 `NavexBridge` 日志。
 
 ---
 
@@ -362,7 +384,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 
 | 现象 | 原因与处理 |
 |---|---|
-| QST 报 `MappingTheRealm is too old` | 加载了旧版本 DLL，或 `MappingTheRealm.IsReady` 等状态门不响应。确认 `/xlplugins` / dev 条目加载的是 1.0.2（`%APPDATA%\XIVLauncherCN\NavexBridge\package\NavexBridge.dll`），卸载旧 dev 条目后重载。 |
+| QST 报 `MappingTheRealm is too old` | 加载了旧版本 DLL，或 `MappingTheRealm.IsReady` 等状态门不响应。确认 `/xlplugins` / dev 条目加载的是 1.1.0（`%APPDATA%\XIVLauncherCN\NavexBridge\package\NavexBridge.dll`），卸载旧 dev 条目后重载。 |
 | QST/ADT 不启动，提示缺 vnavmesh / MappingTheRealm | 先看 `/nxb` 末尾是否有“身份占位未加载”；没运行 `install.cmd`、游戏没完全退出就安装、或原版插件禁用后把占位也禁用了。重新退出游戏运行安装器。 |
 | `/xlplugins` 只看到 NavexBridge，没有两个 presence | 安装器没有成功写入或占位 DLL 被杀软删除。查看安装窗口输出；确认 `%APPDATA%\XIVLauncherCN\NavexBridge\package\Presence\...` 存在。 |
 | 日志里曾报 `GetAethernetNodes InvalidOperationException` | 旧版 0.2.8 的 bug，已由 0.2.9+ 改用内嵌 `mtr-aetherytes.tsv` 修复；升级到 1.0.0。 |
@@ -370,6 +392,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 | 交互物到达失败 `Navex found no path ... PathStatus=3` | 本桥会尝试 Ground、Partial 最远端点与环形采样回退；查看日志是否出现 `Navex returned a partial route` / `moved along Navex partial route`。如果端点距目标超过 3 yalm 或所有候选都无 Partial，会抛原始错误；附日志反馈。 |
 | 关掉原版后 IPC 失效 | 等约 100ms 看日志 `IPC slot ... reclaimed`；旧版0.2.0无巡检，升级1.0.0。若关闭的是 OmniToolbox 自动开关已把 Navex 关掉，请重新启用 Navex。 |
 | QST 显示“正在步行”但角色站着不动 | 1.0.1 的诊断根因：玩家步行时拿到 Hybrid 计划，Navex 停在 `Takeoff`（日志 `state=3 ... action=3`）却不会自己召唤坐骑。1.0.1 起应在日志看到 `Hybrid route needs a mount` → `Auto-mount: UseAction(GeneralAction 9)` → `Mount summoned after...`；若上坐骑失败会自动 `falling back to Ground`。若仍停住，检查是否加载了旧 DLL，或把该段日志发来。 |
+| 主城内自动移动没有用冲刺/速行 | 1.1.0 起只在有城内以太网的城市/城区、Navex `state=Moving`、步行、脱战、终点直线距离≥8 yalm 时触发；速行还要求当前职业已学会 Peloton。检查 `/nxb` 两个开关是否开启，以及 `/xllog` 的 `City speed active` / `City speed: used ...`。技能冷却中不会重复使用。 |
 | 移动被打断/路线乱跳 | 同一时刻只能有一个移动。其他插件或 Navex 自身 UI 发的新移动会覆盖；停止其他自动任务后再试。 |
 | 想调试 | `/nxb` 看状态；`/xllog` 过滤 `NavexBridge`；日志关键字：`loaded.`、`MTR offline placement index ready`、`MTR offline aetheryte index ready`、`Gateway aetheryte`、`City aethernet`、`Trying aethernet route`、`Navex returned a partial route`、`MTR route ... failed`。 |
 
@@ -405,6 +428,7 @@ NavexBridge/
 ├─ TravelService.cs                        MTR 路线状态机、跨区/换乘、交互回退
 ├─ PlanService.cs / MoveService.cs         Navex 规划/移动薄封装
 ├─ MtrPlaceIndex.cs / MtrAetheryteIndex.cs 内嵌离线目录读取
+├─ CitySpeedService.cs 主城自动冲刺 / 速行（ActionManager 可用状态检查与施放）
 ├─ Ipc/NavexIpc.cs                         Navex IPC 订阅
 ├─ Ipc/LifestreamIpc.cs                    Lifestream IPC 订阅
 ├─ Ipc/MappingTheRealmTypes.cs             API 9 DTO（MovementOptions 等）

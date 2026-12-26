@@ -31,6 +31,22 @@ internal sealed class MtrAetheryteIndex
         => _byTerritory.TryGetValue(territoryId, out var nodes) ? nodes : Array.Empty<Node>();
 
     /// <summary>
+    /// True for a major city / urban hub that has a city aethernet network.
+    /// Those are exactly the territories with shard nodes (Group != 0).
+    /// </summary>
+    public bool IsCityWithAethernet(uint territoryId)
+    {
+        if (!_byTerritory.TryGetValue(territoryId, out var nodes))
+            return false;
+        foreach (var node in nodes)
+        {
+            if (node.Group != 0)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Main-city aetherytes that own the given city aethernet group. District
     /// territories such as Ul'dah's Steps of Thal (131) only contain group
     /// shards; their gateway is the main aetheryte in the sibling city zone.

@@ -30,4 +30,9 @@ public sealed class BridgeConfig : IPluginConfiguration
     public float Tolerance { get; set; } = 0.25f;
     public bool DtrShown { get; set; } = false;
     public bool WindowOpen { get; set; } = false;
+
+    // Main-city movement acceleration (on foot, out of combat, actively moving
+    // on a sufficiently long Navex plan). Both default on.
+    public bool AutoCitySprint { get; set; } = true;
+    public bool AutoCityPeloton { get; set; } = true;
 }

@@ -20,6 +20,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MoveService _moves;
     private readonly LifestreamIpc _lifestream;
     private readonly MountService _mount;
+    private readonly CitySpeedService _citySpeed;
     private readonly TravelService _travel;
     private readonly VnavmeshFacade? _vnavmesh;
     private readonly AriadneFacade? _ariadne;
@@ -65,6 +66,7 @@ public sealed class Plugin : IDalamudPlugin
         _moves = new MoveService(_navex);
         _lifestream = new LifestreamIpc(pi);
         _mount = new MountService(framework, condition, log);
+        _citySpeed = new CitySpeedService(clientState, condition, objects, _moves, _config, log);
         _travel = new TravelService(clientState, objects, log, _navex, _lifestream, _mount, _config);
 
         _window = new ConfigWindow(
@@ -135,6 +137,8 @@ public sealed class Plugin : IDalamudPlugin
     /// </summary>
     private void OnFrameworkUpdate(IFramework framework)
     {
+        _citySpeed.Update();
+
         var now = DateTime.UtcNow;
         if (now < _nextIpcAuditUtc)
             return;

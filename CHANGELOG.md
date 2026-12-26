@@ -2,6 +2,16 @@
 
 本项目遵循阶段迭代，版本号在首次公开发布时统一为 **1.0.0**（上一内部版本为 0.2.11）。
 
+## 1.1.0 — 2026-12-27（主城自动冲刺 / 速行）
+
+作者：**Xxqt**
+
+- 新增 `CitySpeedService`：在桥梁驱动的 Navex 移动计划处于 `Moving(3)`、玩家步行且脱战时，自动使用 **冲刺 Sprint**（`ActionType.GeneralAction 4`）与 **速行 Peloton**（`ActionType.Action 7557`）。佩洛顿仅对已学会该技能的职业生效（如远敏；当前使用为机工士）。
+- 生效范围限定为具有城内以太网的城市/城区：直接读取内嵌 `mtr-aetherytes.tsv`，判断当前 territory 是否含 `Group != 0` 的以太节点（共 20 个城市/城区 territory）；野外营地、只有主以太的聚落不会触发。
+- 为避免浪费冷却：终点直线距离不足 **8 yalm** 不施放；骑乘/飞行、战斗中、切换区域中、忙碌状态（`BetweenAreas` / `Occupied`）不施放。冲刺与速行分别每 1 秒检查一次行动可用状态，冷却结束且仍在移动时自动再次使用；其他职业无法使用速行时安全忽略，不影响寻路。
+- `/nxb` 新增“主城自动加速（仅 Navex 正在移动时）”设置区，两个独立开关默认开启，配置改动即时生效。日志关键字：`City speed active in territory ...`、`City speed: used Sprint/冲刺 (GeneralAction 4).`、`City speed: used Peloton/速行 (Action 7557).`。
+- 覆盖所有由 NavexBridge 管理的 Navex 移动（MTR Travel、vnavmesh `Path.MoveTo`、Ariadne SimpleMove 等）；手动走路、由其他插件直接调用 Navex 且不经过本桥的移动不在监控范围。版本号升至 **1.1.0.0**，编译 0 警告 0 错误；尚待本次重载后的实机验证。
+
 ## 1.0.2 — 2026-12-27（野外往返主城城区：主城枢纽中转）
 
 作者：**Xxqt**
