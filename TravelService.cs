@@ -49,6 +49,7 @@ internal sealed class TravelService
     private readonly IPluginLog _log;
     private readonly NavexIpc _navex;
     private readonly LifestreamIpc _lifestream;
+    private readonly MountService _mount;
     private readonly BridgeConfig _config;
     private readonly Lazy<MtrPlaceIndex> _places = new(MtrPlaceIndex.Load, LazyThreadSafetyMode.ExecutionAndPublication);
     private readonly Lazy<MtrAetheryteIndex> _aetherytes = new(MtrAetheryteIndex.Load, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -66,6 +67,7 @@ internal sealed class TravelService
         IPluginLog log,
         NavexIpc navex,
         LifestreamIpc lifestream,
+        MountService mount,
         BridgeConfig config)
     {
         _clientState = clientState;
@@ -73,6 +75,7 @@ internal sealed class TravelService
         _log = log;
         _navex = navex;
         _lifestream = lifestream;
+        _mount = mount;
         _config = config;
         _log.Information($"[NavexBridge] MTR offline placement index ready: {_places.Value.IdCount} base ids.");
         _log.Information($"[NavexBridge] MTR offline aetheryte index ready: {_aetherytes.Value.Count} nodes.");
@@ -528,6 +531,8 @@ internal sealed class TravelService
     {
         var mode = ChooseMode(options);
         await WaitNavexReadyAsync(mode, ct).ConfigureAwait(false);
+        if (mode == NavexMode.Hybrid && !await _mount.EnsureMountedAsync("MappingTheRealm FollowObject", ct).ConfigureAwait(false))
+            mode = NavexMode.Ground;
         ulong activePlan = 0;
         var lastTarget = Vector3.Zero;
         var reprobeDistance = Math.Clamp(max * 0.5f, 0.5f, 2f);
@@ -1082,6 +1087,8 @@ internal sealed class TravelService
 
     private async Task WaitNavexReadyAsync(int mode, CancellationToken ct)
     {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        var lastLogMs = -5000L;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -1090,7 +1097,19 @@ internal sealed class TravelService
 
             var ready = mode == NavexMode.Ground ? _navex.IsGroundReady() : _navex.IsReady();
             if (ready)
+            {
+                if (waited.ElapsedMilliseconds > 500)
+                    _log.Information($"[NavexBridge] Navex mesh ready for mode {mode} after {waited.ElapsedMilliseconds} ms (territory={CurrentTerritory()}).");
                 return;
+            }
+            if (waited.ElapsedMilliseconds - lastLogMs >= 2000)
+            {
+                lastLogMs = waited.ElapsedMilliseconds;
+                _log.Information(
+                    $"[NavexBridge] Waiting for Navex ready: mode={mode}, IsReady={_navex.IsReady()}, groundReady={_navex.IsGroundReady()}, " +
+                    $"flightSupported={_navex.IsFlightSupported()}, flightReady={_navex.IsFlightReady()}, building={_navex.IsBuilding()}, " +
+                    $"groundProgress={_navex.GroundProgress():0.000}, flightProgress={_navex.FlightProgress():0.000}, territory={CurrentTerritory()}.");
+            }
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
     }
@@ -1098,15 +1117,66 @@ internal sealed class TravelService
     private async Task MoveAndWaitAsync(Vector3 destination, int mode, float tolerance, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (mode == NavexMode.Hybrid &&
+            !await _mount.EnsureMountedAsync($"MTR move to {destination:f1}", ct).ConfigureAwait(false))
+        {
+            _log.Warning($"[NavexBridge] Continuing to {destination:f3} in Ground mode because the mount could not be summoned.");
+            mode = NavexMode.Ground;
+        }
+        var startPosition = PlayerPosition();
+        _log.Information(
+            $"[NavexBridge] Requesting Navex move: dest={destination:f3}, mode={mode}, tolerance={tolerance:0.00}, player={startPosition:f3}, " +
+            $"territory={CurrentTerritory()}, groundReady={_navex.IsGroundReady()}, flightSupported={_navex.IsFlightSupported()}, " +
+            $"flightReady={_navex.IsFlightReady()}, building={_navex.IsBuilding()}.");
         var planId = _navex.MoveTo(destination, mode, tolerance);
         if (planId == 0)
             throw new NavexNoPathException($"Navex.Move.To refused the request to {destination} (mode={mode}, tolerance={tolerance}).");
 
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var lastLogMs = -5000L;
+        var lastState = -1;
+        var lastStep = -1;
+        var lastProgressMs = 0L;
+        var lastProgressPosition = startPosition;
+        _log.Information($"[NavexBridge] Navex move accepted: plan={planId}, dest={destination:f3}, mode={mode}, tolerance={tolerance:0.00}.");
         var invalidStreak = 0;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
             var info = _navex.PlanGetInfo(planId);
+            var elapsed = watch.ElapsedMilliseconds;
+            var nowPosition = PlayerPosition();
+            var stateChanged = info.State != lastState;
+            var stepChanged = info.State is 2 or 3 or 4 && info.CurrentStep != lastStep;
+            if (stateChanged || stepChanged || elapsed - lastLogMs >= 2000)
+            {
+                lastLogMs = elapsed;
+                _log.Information(
+                    $"[NavexBridge] Navex move plan={planId} state={info.State} pathStatus={info.PathStatus} " +
+                    $"step={info.CurrentStep}/{info.TotalSteps} action={info.CurrentAction} " +
+                    $"player={nowPosition:f3} dest={destination:f3} movedFromStart={Vector3.Distance(startPosition, nowPosition):0.00} " +
+                    $"movedSinceProgress={Vector3.Distance(lastProgressPosition, nowPosition):0.00} elapsedMs={elapsed}; " +
+                    $"game: territory={CurrentTerritory()}, groundReady={_navex.IsGroundReady()}, flightSupported={_navex.IsFlightSupported()}, " +
+                    $"flightReady={_navex.IsFlightReady()}, building={_navex.IsBuilding()}.");
+            }
+            lastState = info.State;
+            lastStep = info.CurrentStep;
+
+            if (info.State is 3 or 4)
+            {
+                if (Vector3.Distance(lastProgressPosition, nowPosition) >= 0.15f)
+                {
+                    lastProgressPosition = nowPosition;
+                    lastProgressMs = elapsed;
+                }
+                else if (elapsed - lastProgressMs >= 5000 && elapsed - lastLogMs == 0)
+                {
+                    _log.Warning(
+                        $"[NavexBridge] Navex plan {planId} has made no positional progress for {elapsed - lastProgressMs} ms: " +
+                        $"state={info.State}, step={info.CurrentStep}/{info.TotalSteps}, action={info.CurrentAction}, " +
+                        $"player={nowPosition:f3}, dest={destination:f3}.");
+                }
+            }
             switch (info.State)
             {
                 case 5: // Arrived

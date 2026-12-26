@@ -19,6 +19,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PlanService _plans;
     private readonly MoveService _moves;
     private readonly LifestreamIpc _lifestream;
+    private readonly MountService _mount;
     private readonly TravelService _travel;
     private readonly VnavmeshFacade? _vnavmesh;
     private readonly AriadneFacade? _ariadne;
@@ -36,7 +37,8 @@ public sealed class Plugin : IDalamudPlugin
         IPluginLog log,
         IFramework framework,
         IClientState clientState,
-        IObjectTable objects)
+        IObjectTable objects,
+        ICondition condition)
     {
         _pi = pi;
         _commands = commands;
@@ -62,7 +64,8 @@ public sealed class Plugin : IDalamudPlugin
         _plans = new PlanService(_navex, _config, log);
         _moves = new MoveService(_navex);
         _lifestream = new LifestreamIpc(pi);
-        _travel = new TravelService(clientState, objects, log, _navex, _lifestream, _config);
+        _mount = new MountService(framework, condition, log);
+        _travel = new TravelService(clientState, objects, log, _navex, _lifestream, _mount, _config);
 
         _window = new ConfigWindow(
             _config,

@@ -13,5 +13,5 @@
     "MappingTheRealm",
     "IPC"
   ],
-  "Changelog": "1.0.0 — first public release by Xxqt. Unified NavexBridge plugin and two identity presences; vnavmesh.*, Ariadne.* and MappingTheRealm.* (API 9) compatibility; MappingTheRealm route engine backed by Navex + Lifestream, including city-aethernet transfers and reachable-partial approach fallback; embedded offline aetheryte/ENPC/EOBJ catalogs; zero-Python Windows installer. See README and CHANGELOG for details."
+  "Changelog": "1.0.1: fix Hybrid route stalls when the player is on foot. Navex Takeoff pauses forever at FlightAllowedStatus.NotMounted and never summons a mount; NavexBridge now summons Mount Roulette (ActionManager GeneralAction 9) on the framework thread before Hybrid MTR moves, waits for mounted state, logs attempts/results, and falls back to Ground if mounting fails. Adds Navex plan-state diagnostic logging. 1.0.0: first public release by Xxqt."
 }

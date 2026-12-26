@@ -2,7 +2,7 @@
 
 **让只认 vnavmesh / Ariadne / MappingTheRealm 的 FFXIV 插件，统一使用 Navex 寻路。**
 
-> 当前版本：**1.0.0** · 作者：**Xxqt** · 运行环境：FFXIV + Dalamud（API 15）· 平台：Windows
+> 当前版本：**1.0.1** · 作者：**Xxqt** · 运行环境：FFXIV + Dalamud（API 15）· 平台：Windows
 
 NavexBridge 是一个 Dalamud 插件兼容层。它不自己生成导航网格、不算路、也不直接推角色，而是把其他插件发来的寻路请求翻译给 **Navex** 的 `Plan.*` / `Move.*` IPC；涉及跨地图时，再通过 **Lifestream** 的传送 IPC 完成区域切换。
 
@@ -64,8 +64,11 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 | 交互点可达性回退 | 静态 NPC/交互物坐标可能落在不可行走的柜台/道具里，或位于另一层。对 `PathStatus=Partial`：先试 Ground；失败时利用 Navex 给出的**最远可达端点**（3 yalm 内）；再不行就在目标附近做环形采样+地面吸附+逐个 `Plan.Create` 探测，直接找到可达的 Partial 端点或可行走落点。 |
 | 无 Python 安装器 | 发布 zip 包含主插件、两个占位、`install.cmd` / `install.ps1` / `uninstall.cmd`。安装只是 Windows PowerShell 5.1 脚本，不需要 Python、Node、.NET SDK；自动备份配置、迁移旧 dev 条目、登记三个插件并启用。 |
 | `/nxb` 中控窗口 | 查看 Navex/Lifestream/网格/路线/占位加载状态；开关三套兼容接口；调整寻路超时、容差、MTR 路线超时；热重载/重建网格、取消寻路、停止移动。 |
+| 自动上坐骑（1.0.1） | 当玩家步行且所在区域可飞行时，MTR 路线进入 Hybrid 前会在框架线程使用坐骑轮盘（GeneralAction 9）自动召唤坐骑并等待骑乘状态；8 秒内失败则记录原因并降级为 Ground，不再让 Navex 在 Takeoff 空等。 |
 
 **1.0.0 的发布整理：** 作者统一为 Xxqt，版本升级为 1.0.0，整理公开文档、更新日志和源码仓库忽略规则。
+
+**1.0.1 的实机修复：** 解决玩家未骑乘时 Navex Hybrid 计划停在 Takeoff 不动的根因（Navex 不会自己召唤坐骑）。详见 8.4。
 
 ---
 
@@ -124,7 +127,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 
 ### 5.1 下载
 
-在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.0.0.zip`**（不要只下载源码 zip）。
+在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.0.1.zip`**（不要只下载源码 zip）。
 
 统一包内包含：
 
@@ -139,7 +142,7 @@ README.md
 ### 5.2 安装步骤
 
 1. **完全退出游戏**（不是回主菜单；任务管理器里也不能有 `ffxiv_dx11.exe`）。请在退出后再启动安装器。
-2. 将 `NavexBridge-1.0.0.zip` **解压到任意文件夹**（不要在压缩包里直接双击）。
+2. 将 `NavexBridge-1.0.1.zip` **解压到任意文件夹**（不要在压缩包里直接双击）。
 3. 双击解压目录里的 **`install.cmd`**。
    - 不需要管理员权限，不需要手工运行 PowerShell 脚本，不需要改系统执行策略。
    - 如果检测到游戏仍在运行，会提示并拒绝修改配置。
@@ -255,7 +258,19 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 
 `range=0` 默认交互距离 1.5 yalm；若显式传入 range 则交互路线使用 `max(range, 1.0)` 或相应范围。回退阈值最低 3.0 yalm（0.2.11 起；0.2.10 为 2.0，曾拒绝 2.45 yalm 的同层柜台前端点）。
 
-### 8.4 尚未实现/明确不支持
+### 8.4 自动上坐骑与 Ground 回退（1.0.1）
+
+**问题：** Navex 的 `FlightStepDriver.DriveTakeoff` 在 `FlightAllowedStatus.NotMounted` 时只返回 `PauseTimer`，**永远不会主动召唤坐骑**。Hybrid 计划在可飞行区域会包含 `Takeoff`/`Fly`，所以步行状态直接把 Hybrid 请求交给 Navex 时，QST 会显示“正在步行”但角色停住不动。
+
+**修复：**
+
+1. `MountService` 在当前区域允许飞行（沿用 Navex 的判定：`Control.GetFlightAllowedStatus`、`UIState.PlayerState.CanFly` 及 TerritoryInfo 限制）且玩家未骑乘时，通过框架线程调用 `ActionManager.UseAction(ActionType.GeneralAction, 9)`（坐骑轮盘）。
+2. 每 500 ms 尝试一次，最多等 8 秒；成功后等 350 ms 让上坐骑状态稳定，再把 Hybrid 请求交给 Navex。
+3. 超时或无法上坐骑（例如战斗、冷却/限制）时记录警告并**自动降级为 Ground 模式**，保证仍可步行，而不是卡在起飞步骤。
+4. 日志关键字：`Hybrid route needs a mount`、`Mount summoned after`、`Auto-mount failed`、`falling back to Ground`。
+5. 该自动召唤目前作用于 MappingTheRealm 路线（含 QST/ADT 的 Travel）；显式 `UseMount=false` / `UseFlight=false` 仍走 Ground，不会强行上坐骑。
+
+### 8.5 尚未实现/明确不支持
 
 - `GetMenders` 返回空数组；`PathToNearestMender` 未实现（抛 `NotSupportedException`）。
 - `PathToHousingPlot` 未实现（无地块/街区入口目录）。
@@ -263,7 +278,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 - `GetUnlocks` 返回空（无风脉/魔晶石/任务解锁模型）。
 - `FollowObject` 的 approach 与 follow 目前都是“进入范围内即完成”的简化模型。
 - 没有 MTR 原版的完整代价模型、已解锁/金币/坐骑收费、陆行鸟房、渡船、飞空艇、多城跨区+城内换乘串联、住宅入口、任务状态等；MTR 路线是近似实现，不是完整复刻。
-- `UseWarps`、`UseChocoboPorter`、`UseConnectionCheck`、`MinimumGilReserve`、冲刺/坐骑距离等 MovementOptions 其余字段被忽略。Navex 可能自动决定坐骑/飞行/脱困。
+- `UseWarps`、`UseChocoboPorter`、`UseConnectionCheck`、`MinimumGilReserve`、冲刺/坐骑距离等 MovementOptions 其余字段被忽略。是否使用飞行由 Hybrid 计划决定；1.0.1 起 MTR Hybrid 路线会在框架线程自动尝试召唤坐骑（轮盘），失败则降级 Ground。
 
 ---
 
@@ -322,7 +337,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 7. 部分消费方可能不只用已加载 InternalName 检查，还会检查强类型 DLL/缓存/版本/内部对象，这类检查本桥不能保证通过。
 8. 本发布不附带自研寻路算法；所有移动依赖 Navex，所有跨区依赖 Lifestream。请遵守 FFXIV 用户协议及第三方插件相关规定，自行评估使用风险。
 
-**验证状态（1.0.0）：** 编译 0 警告 0 错误。实机日志已验证：QST/ADT 读到的 IPC 能到达本桥；原版关闭后占位可通过依赖检查；0.2.9/0.2.10 的城内换乘、Partial 端点利用有游戏内成功日志（130→131，以及 1.97 yalm 的 Partial 端点）。0.2.11 将半径提高到 3.0 yalm 以覆盖下一处 2.45 yalm 端点，但本次 1.0.0 发布整理时**尚未拿到该项的最新实机回归结果**；如果遇到问题请附 `/xllog`。完整路线/全部消费插件尚未逐项自动化测试。
+**验证状态（1.0.1）：** 编译 0 警告 0 错误。实机日志已验证：QST/ADT 读到的 IPC 能到达本桥；原版关闭后占位可通过依赖检查；0.2.9/0.2.10 的城内换乘、Partial 端点利用有游戏内成功日志（130→131，以及 1.97 yalm 的 Partial 端点）。1.0.1 的诊断已实机确认 QST 停滞时 Navex 计划 state=3 Moving、action=3 Takeoff，而玩家未骑乘；自动上坐骑修复已编译并打包，**尚待更新 DLL 后的实机回归确认**。如果遇到问题请附 `/xllog` 中的 `NavexBridge` 日志。
 
 ---
 
@@ -330,13 +345,14 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 
 | 现象 | 原因与处理 |
 |---|---|
-| QST 报 `MappingTheRealm is too old` | 加载了旧版本 DLL，或 `MappingTheRealm.IsReady` 等状态门不响应。确认 `/xlplugins` / dev 条目加载的是 1.0.0（`%APPDATA%\XIVLauncherCN\NavexBridge\package\NavexBridge.dll`），卸载旧 dev 条目后重载。 |
+| QST 报 `MappingTheRealm is too old` | 加载了旧版本 DLL，或 `MappingTheRealm.IsReady` 等状态门不响应。确认 `/xlplugins` / dev 条目加载的是 1.0.1（`%APPDATA%\XIVLauncherCN\NavexBridge\package\NavexBridge.dll`），卸载旧 dev 条目后重载。 |
 | QST/ADT 不启动，提示缺 vnavmesh / MappingTheRealm | 先看 `/nxb` 末尾是否有“身份占位未加载”；没运行 `install.cmd`、游戏没完全退出就安装、或原版插件禁用后把占位也禁用了。重新退出游戏运行安装器。 |
 | `/xlplugins` 只看到 NavexBridge，没有两个 presence | 安装器没有成功写入或占位 DLL 被杀软删除。查看安装窗口输出；确认 `%APPDATA%\XIVLauncherCN\NavexBridge\package\Presence\...` 存在。 |
 | 日志里曾报 `GetAethernetNodes InvalidOperationException` | 旧版 0.2.8 的 bug，已由 0.2.9+ 改用内嵌 `mtr-aetherytes.tsv` 修复；升级到 1.0.0。 |
 | 目标区没有直达以太之光，MTR 报 `NotSupportedException` | 确认源城区与目标城区同属一个 AethernetGroup、允许 `UseAethernet`、有可达源分站；跨主城再换乘到下属城区不在支持范围。 |
 | 交互物到达失败 `Navex found no path ... PathStatus=3` | 本桥会尝试 Ground、Partial 最远端点与环形采样回退；查看日志是否出现 `Navex returned a partial route` / `moved along Navex partial route`。如果端点距目标超过 3 yalm 或所有候选都无 Partial，会抛原始错误；附日志反馈。 |
 | 关掉原版后 IPC 失效 | 等约 100ms 看日志 `IPC slot ... reclaimed`；旧版0.2.0无巡检，升级1.0.0。若关闭的是 OmniToolbox 自动开关已把 Navex 关掉，请重新启用 Navex。 |
+| QST 显示“正在步行”但角色站着不动 | 1.0.1 的诊断根因：玩家步行时拿到 Hybrid 计划，Navex 停在 `Takeoff`（日志 `state=3 ... action=3`）却不会自己召唤坐骑。1.0.1 起应在日志看到 `Hybrid route needs a mount` → `Auto-mount: UseAction(GeneralAction 9)` → `Mount summoned after...`；若上坐骑失败会自动 `falling back to Ground`。若仍停住，检查是否加载了旧 DLL，或把该段日志发来。 |
 | 移动被打断/路线乱跳 | 同一时刻只能有一个移动。其他插件或 Navex 自身 UI 发的新移动会覆盖；停止其他自动任务后再试。 |
 | 想调试 | `/nxb` 看状态；`/xllog` 过滤 `NavexBridge`；日志关键字：`loaded.`、`MTR offline placement index ready`、`MTR offline aetheryte index ready`、`Trying aethernet route`、`Navex returned a partial route`、`MTR route ... failed`。 |
 

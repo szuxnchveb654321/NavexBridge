@@ -2,6 +2,16 @@
 
 本项目遵循阶段迭代，版本号在首次公开发布时统一为 **1.0.0**（上一内部版本为 0.2.11）。
 
+## 1.0.1 — 2026-12-27（Hybrid 自动上坐骑 / Takeoff 卡死修复）
+
+作者：**Xxqt**
+
+- 实机日志确认 QST 在可飞行区域停在“正在步行”：Navex 计划 `state=3 Moving`、`action=3 Takeoff` 持续 40 秒，角色位置不变；根因是 `FlightStepDriver.DriveTakeoff` 在 `FlightAllowedStatus.NotMounted` 时无限暂停，而 Navex 从不主动召唤坐骑。
+- 新增 `MountService`：在 MTR Hybrid 移动前，于框架线程调用 `ActionManager.UseAction(ActionType.GeneralAction, 9)`（坐骑轮盘），最多等待 8 秒并记录每次尝试；成功后稳定 350 ms 再交给 Navex，失败则自动降级 Ground，避免无提示卡死。
+- 自动上坐骑只针对 MappingTheRealm 路线（含 QST/ADT 的 Travel）；显式 Ground 或禁用坐骑/飞行的选项不受影响。
+- 增补 `Navex move plan=... state/step/action/player/elapsed` 诊断日志，每 2 秒及状态/步骤变化时输出，便于区分 Navex 计划停滞与等待网格。
+- 编译 0 警告 0 错误；发布包 `NavexBridge-1.0.1.zip`。自动上坐骑尚待更新 DLL 后实机回归确认。
+
 ## 1.0.0 — 2026-12-27（首次公开发布）
 
 作者：**Xxqt**
