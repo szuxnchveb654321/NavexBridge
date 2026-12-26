@@ -9,7 +9,7 @@
 - 提供 `vnavmesh.*`、`Ariadne.*`（基础集）和 `MappingTheRealm.*`（API 9）三套兼容接口，把寻路规划与移动统一交给 **Navex**；跨区传送与城内以太网换乘交给 **Lifestream**。
 - `MappingTheRealm.*` 高层兼容实现路线状态机、PathTo/PathToInteractable*/PathToEnpc/FollowObject/CanReach/FindClosestDestination、状态与版本门（含 `ApiVersion=9`、`IsReady` 等）。
 - 内置两个只提供“已加载身份”的伴随占位插件（InternalName：`vnavmesh`、`MappingTheRealm`），满足 QST/ADT 等按 Dalamud 已加载插件列表进行的依赖检查；它们不提供寻路。生产环境的原版 vnavmesh / Ariadne / MappingTheRealm 应禁用或卸载。
-- 主插件作者为 `Xxqt`；两个身份占位在各自原作者末尾追加 `Xxqt`（vnavmesh：`veyn, xan_0, Xxqt`；MappingTheRealm：`kawaii, Knightmore, Taurenkey, NightmareXIV, Xxqt`）。
+- 主插件作者为 `Xxqt`。
 
 ### 安装与中控
 

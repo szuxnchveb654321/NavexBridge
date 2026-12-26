@@ -118,7 +118,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 - 本桥只兼容 **Dalamud CN API 15** 当前契约；插件/游戏大版本更新后原接口可能变化。
 - OmniToolbox 的 `AutoSwitchVnavmesh` 会来回切 Navex/vnavmesh，请关闭它，保持 Navex 启用。
 - 同一时间只有一个 Navex 托管移动；多个插件同时发出的移动/路径会互相覆盖，本桥不做优先级仲裁。
-- 安装脚本会登记为 Dalamud dev 插件（与社区插件列表安装方式不同，但之后使用和更新都一样）。
+- 安装脚本会登记为 Dalamud dev 插件。
 
 ---
 
@@ -126,7 +126,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 
 ### 5.1 下载
 
-在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.0.0.zip`**（不要只下载源码 zip）。
+在 GitHub 的 **Releases** 页面下载当前版本的统一包 **`NavexBridge-1.0.0.zip`**。
 
 统一包内包含：
 
@@ -353,7 +353,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 
 ### 9.4 身份与安装
 
-三个已加载 DLL：NavexBridge（作者 Xxqt，InternalName NavexBridge）+ vnavmesh 占位（作者 `veyn, xan_0, Xxqt`）+ MappingTheRealm 占位（作者 `kawaii, Knightmore, Taurenkey, NightmareXIV, Xxqt`）；占位作者保留原作者并在末尾追加 Xxqt。占位 DLL 的 AssemblyName/InternalName 与原插件相同是为了满足消费方检查；因此**原插件必须禁用**。QST 的 TextAdvance、BossMod 仍需要真实安装；本桥不占位这两个。
+三个已加载 DLL：NavexBridge（作者 Xxqt，InternalName NavexBridge）+ vnavmesh 占位（作者 `veyn, xan_0, Xxqt`）+ MappingTheRealm 占位（作者 `kawaii, Knightmore, Taurenkey, NightmareXIV, Xxqt`）。占位 DLL 的 AssemblyName/InternalName 与原插件相同是为了满足消费方检查；因此**原插件必须禁用**。QST 的 TextAdvance、BossMod 仍需要真实安装；本桥不占位这两个。
 
 ---
 
