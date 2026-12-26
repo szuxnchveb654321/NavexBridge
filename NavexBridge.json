@@ -1,0 +1,17 @@
+{
+  "Author": "Xxqt",
+  "Name": "NavexBridge",
+  "Punchline": "一个兼容层：让只认 vnavmesh / Ariadne / MappingTheRealm 的插件用 Navex 寻路，并用 Lifestream 完成传送。",
+  "Description": "FFXIV Dalamud 的寻路兼容与转接层：让只认 vnavmesh / Ariadne / MappingTheRealm 的插件统一走 Navex 寻路，并用 Lifestream 完成传送。",
+  "InternalName": "NavexBridge",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "navigation",
+    "Navex",
+    "vnavmesh",
+    "Ariadne",
+    "MappingTheRealm",
+    "IPC"
+  ],
+  "Changelog": "1.0.0 — first public release by Xxqt. Unified NavexBridge plugin and two identity presences; vnavmesh.*, Ariadne.* and MappingTheRealm.* (API 9) compatibility; MappingTheRealm route engine backed by Navex + Lifestream, including city-aethernet transfers and reachable-partial approach fallback; embedded offline aetheryte/ENPC/EOBJ catalogs; zero-Python Windows installer. See README and CHANGELOG for details."
+}

@@ -1,0 +1,24 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+**/[Bb]in/
+**/[Oo]bj/
+*.user
+*.suo
+*.cache
+
+# Local release artifacts (publish the release zip via GitHub Releases, not git)
+dist/
+*.zip
+
+# Research clones / upstream sources used only as contract references
+_research/
+research/
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+*.swp

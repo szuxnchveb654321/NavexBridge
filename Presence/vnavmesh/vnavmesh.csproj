@@ -1,0 +1,15 @@
+﻿<Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.2.3.15</Version>
+    <AssemblyName>vnavmesh</AssemblyName>
+    <RootNamespace>NavexBridge.Presence</RootNamespace>
+    <Name>vnavmesh</Name>
+    <Author>veyn, xan_0, Xxqt</Author>
+    <Description>NavexBridge identity presence for vnavmesh consumers. It provides no navigation logic itself.</Description>
+    <Punchline>Identity-only vnavmesh presence used by NavexBridge.</Punchline>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+</Project>

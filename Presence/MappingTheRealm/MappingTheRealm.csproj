@@ -1,0 +1,15 @@
+﻿<Project Sdk="Dalamud.CN.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>2.0.0.2</Version>
+    <AssemblyName>MappingTheRealm</AssemblyName>
+    <RootNamespace>NavexBridge.Presence</RootNamespace>
+    <Name>MappingTheRealm</Name>
+    <Author>kawaii, Knightmore, Taurenkey, NightmareXIV, Xxqt</Author>
+    <Description>NavexBridge identity presence for MappingTheRealm consumers. It provides no travel logic itself.</Description>
+    <Punchline>Identity-only MappingTheRealm presence used by NavexBridge.</Punchline>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+</Project>
