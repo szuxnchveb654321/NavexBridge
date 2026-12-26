@@ -528,9 +528,9 @@ internal sealed class TravelService
     private async Task FollowObjectAsync(ulong objectId, float min, float max, bool approach, MappingOptions? options, CancellationToken ct)
     {
         var mode = ChooseMode(options);
-        await WaitNavexReadyAsync(mode, ct).ConfigureAwait(false);
-        if (mode == NavexMode.Hybrid && !await _mount.EnsureMountedAsync("MappingTheRealm FollowObject", ct).ConfigureAwait(false))
-            mode = NavexMode.Ground;
+        // Get on the mount while Navex is still building its mesh. Do not send a
+        // Move command until the plan for the chosen mode is actually ready.
+        mode = await PrepareMoveModeAsync("MappingTheRealm FollowObject", mode, ct).ConfigureAwait(false);
         ulong activePlan = 0;
         var lastTarget = Vector3.Zero;
         var reprobeDistance = Math.Clamp(max * 0.5f, 0.5f, 2f);
@@ -716,7 +716,8 @@ internal sealed class TravelService
         if (CurrentTerritory() != territory)
             throw new InvalidOperationException($"Expected territory {territory} after teleporting, currently in {CurrentTerritory()}.");
 
-        await WaitNavexReadyAsync(mode, ct).ConfigureAwait(false);
+        // MoveAndWaitAsync summons the mount first, then waits for Navex to be
+        // ready; no movement is requested during that wait.
         await MoveAndWaitAsync(position.Value, mode, tolerance, ct).ConfigureAwait(false);
     }
 
@@ -927,7 +928,7 @@ internal sealed class TravelService
             await TeleportToTerritoryAsync(territory, options, ct, center).ConfigureAwait(false);
 
         var mode = ChooseMode(options);
-        await WaitNavexReadyAsync(mode, ct).ConfigureAwait(false);
+        mode = await PrepareMoveModeAsync("MTR area approach", mode, ct).ConfigureAwait(false);
         if (radius <= 0f)
         {
             await MoveAndWaitAsync(center, mode, NormalArrivalToleranceInYalms, ct).ConfigureAwait(false);
@@ -1069,7 +1070,8 @@ internal sealed class TravelService
 
             try
             {
-                await WaitNavexReadyAsync(NavexMode.Hybrid, ct).ConfigureAwait(false);
+                // Mount immediately, but do not walk until Navex reports ready.
+                await PrepareMoveModeAsync("MTR aethernet approach", NavexMode.Hybrid, ct).ConfigureAwait(false);
                 // Lifestream requires the player to stand within the source crystal's
                 // interaction/teleport radius. Use the same reachable-approach logic
                 // as interactables because crystal origins can sit slightly off-mesh.
@@ -1140,15 +1142,33 @@ internal sealed class TravelService
         }
     }
 
+    /// <summary>
+    /// Prepare the player before any Navex movement is sent. For Hybrid plans the
+    /// mount is summoned first while Navex may still be building; only after that
+    /// do we wait for the selected mode's mesh/planning readiness. If the mount
+    /// cannot be summoned, fall back to Ground and wait for the ground mesh.
+    /// This method never sends a Move command, so the character stays put while
+    /// Navex is getting ready.
+    /// </summary>
+    private async Task<int> PrepareMoveModeAsync(string reason, int mode, CancellationToken ct)
+    {
+        if (mode == NavexMode.Hybrid &&
+            !await _mount.EnsureMountedAsync(reason, ct).ConfigureAwait(false))
+        {
+            _log.Warning($"[NavexBridge] Continuing in Ground mode because the mount could not be summoned before Navex movement ({reason}).");
+            mode = NavexMode.Ground;
+        }
+
+        await WaitNavexReadyAsync(mode, ct).ConfigureAwait(false);
+        return mode;
+    }
+
     private async Task MoveAndWaitAsync(Vector3 destination, int mode, float tolerance, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (mode == NavexMode.Hybrid &&
-            !await _mount.EnsureMountedAsync($"MTR move to {destination:f1}", ct).ConfigureAwait(false))
-        {
-            _log.Warning($"[NavexBridge] Continuing to {destination:f3} in Ground mode because the mount could not be summoned.");
-            mode = NavexMode.Ground;
-        }
+        // Mount while Navex is still getting ready; no movement is issued until
+        // the selected mode (Hybrid, or Ground fallback) is ready.
+        mode = await PrepareMoveModeAsync($"MTR move to {destination:f1}", mode, ct).ConfigureAwait(false);
         var startPosition = PlayerPosition();
         _log.Information(
             $"[NavexBridge] Requesting Navex move: dest={destination:f3}, mode={mode}, tolerance={tolerance:0.00}, player={startPosition:f3}, " +

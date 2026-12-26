@@ -23,7 +23,7 @@
 - 内嵌 MTR 2.0.0.2 快照导出的离线目录：`mtr-index.tsv.gz`（54,820 BaseId / 231,736 条 ENPC/EOBJ 摆放）与 `mtr-aetherytes.tsv`（197 个有效以太节点，含主以太与城内分站）。
 - 跨区路线：目标区有主以太时直接 `Lifestream.Teleport`；目标区无主以太时使用城内以太网；在野外/其他城区时反查拥有目标以太组的主城枢纽，先传主城再换乘（如西萨纳兰 140 → 乌尔达哈 130 → 来生回廊 131）。
 - 静态交互点精确坐标不可达（`PathStatus=Partial`）时：Hybrid 失败再试 Ground；利用 Navex 的最远可达 Partial 端点，或在目标附近做环形采样和可达性探测，最低回退半径 3.0 yalm。
-- 自动上坐骑：MTR Hybrid 路线可在框架线程使用坐骑轮盘（GeneralAction 9）召唤坐骑，超时或失败则降级 Ground，避免 Navex 在 `Takeoff` 无限等待。
+- 自动上坐骑：MTR Hybrid 路线可在框架线程使用坐骑轮盘（GeneralAction 9）召唤坐骑，超时或失败则降级 Ground，避免 Navex 在 `Takeoff` 无限等待。请求移动时**先上坐骑、再等待 Navex 网格/寻路就绪**；构建期间只上坐骑并原地等待，不发送任何移动指令，就绪后才开始寻路移动。
 - 主城自动加速：NavexBridge 管理的 Navex 移动处于 `Moving` 时，在城市/城区步行、脱战且终点直线距离至少 8 yalm 的条件下自动使用 **冲刺**（GeneralAction 4）与 **速行 Peloton**（Action 7557，仅适用职业生效）；冷却完成后仍在移动会自动再次使用。手动走路及绕过本桥的移动不触发。
 
 ### 验证与已知限制

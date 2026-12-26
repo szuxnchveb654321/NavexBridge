@@ -64,7 +64,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 | 交互点可达性回退 | 静态 NPC/交互物坐标可能落在不可行走的柜台/道具里，或位于另一层。对 `PathStatus=Partial`：先试 Ground；失败时利用 Navex 给出的**最远可达端点**（3 yalm 内）；再不行就在目标附近做环形采样+地面吸附+逐个 `Plan.Create` 探测，直接找到可达的 Partial 端点或可行走落点。 |
 | 发布包安装器 | 发布 zip 包含主插件、两个占位、`install.cmd` / `install.ps1` / `uninstall.cmd`。安装与卸载使用 Windows PowerShell 5.1 脚本；自动备份配置、迁移旧 dev 条目、登记三个插件并启用。 |
 | `/nxb` 中控窗口 | 查看 Navex/Lifestream/网格/路线/占位加载状态；开关三套兼容接口；调整寻路超时、容差、MTR 路线超时；开关主城自动冲刺/速行；热重载/重建网格、取消寻路、停止移动。 |
-| 自动上坐骑 | 当玩家步行且所在区域可飞行时，MTR 路线进入 Hybrid 前会在框架线程使用坐骑轮盘（GeneralAction 9）自动召唤坐骑并等待骑乘状态；8 秒内失败则记录原因并降级为 Ground，不再让 Navex 在 Takeoff 空等。 |
+| 自动上坐骑 | 当玩家步行且所在区域可飞行时，MTR 路线进入 Hybrid 前会在框架线程使用坐骑轮盘（GeneralAction 9）自动召唤坐骑并等待骑乘状态；若 Navex 还在构建网格，会**先上坐骑、原地等待，不发送任何移动指令**。8 秒内失败则降级为 Ground，就绪后才开始移动，不再让 Navex 在 Takeoff 空等。 |
 | 野外往返主城城区 | 目标城区没有主以太、玩家又不在同一组城内以太网时，自动选择拥有目标组的主城枢纽完成一次 Lifestream 中转，再走城内以太网。修复 QST 从西萨纳兰（140）返回乌尔达哈来生回廊（131）时报 `No normal aetheryte or same-city aethernet shard ...` 的路线缺口。 |
 | 主城自动加速 | NavexBridge 管理的移动正在执行时，若处于有城内以太网的城区、步行、脱战且终点直线距离至少 8 yalm，自动使用 **冲刺 Sprint**（`GeneralAction 4`）与 **速行 Peloton**（`Action 7557`，仅学会该技能的职业生效）。骑乘/飞行、战斗、忙碌、短距离挪步不施放；冷却结束仍在移动会自动再用。`/nxb` 可分别关闭。 |
 
@@ -282,9 +282,9 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 **修复：**
 
 1. `MountService` 在当前区域允许飞行（沿用 Navex 的判定：`Control.GetFlightAllowedStatus`、`UIState.PlayerState.CanFly` 及 TerritoryInfo 限制）且玩家未骑乘时，通过框架线程调用 `ActionManager.UseAction(ActionType.GeneralAction, 9)`（坐骑轮盘）。
-2. 每 500 ms 尝试一次，最多等 8 秒；成功后等 350 ms 让上坐骑状态稳定，再把 Hybrid 请求交给 Navex。
-3. 超时或无法上坐骑（例如战斗、冷却/限制）时记录警告并**自动降级为 Ground 模式**，保证仍可步行，而不是卡在起飞步骤。
-4. 日志关键字：`Hybrid route needs a mount`、`Mount summoned after`、`Auto-mount failed`、`falling back to Ground`。
+2. 每 500 ms 尝试一次，最多等 8 秒；成功后等 350 ms 让上坐骑状态稳定。上坐骑在等待 Navex 网格就绪**之前**执行：如果 Navex 仍在构建，角色只坐在坐骑上原地等待，不会收到 `Move.To` 或任何桥接移动指令；直到所选模式确认就绪后才发送移动请求。
+3. 超时或无法上坐骑（例如战斗、冷却/限制）时记录警告并**自动降级为 Ground 模式**，随后等待地面网格就绪再移动，而不是卡在起飞步骤。
+4. 日志关键字：`Hybrid route needs a mount`、`Mount summoned after`、`Waiting for Navex ready`、`Navex mesh ready for mode`、`Auto-mount failed`、`falling back to Ground`；其中 `Mount summoned after` 应先于 `Navex mesh ready for mode` 出现（网格本已就绪时除外）。
 5. 该自动召唤目前作用于 MappingTheRealm 路线（含 QST/ADT 的 Travel）；显式 `UseMount=false` / `UseFlight=false` 仍走 Ground，不会强行上坐骑。
 
 ### 8.5 主城枢纽中转
