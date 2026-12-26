@@ -55,6 +55,7 @@ FFXIV 的日常/寻路生态里存在多套寻路后端和调用约定：
 | 模块 | 实现内容 |
 |---|---|
 | `vnavmesh.*` 兼容 | 接收寻路、移动路径、单步移动、查询网格、取消/停止、暂停/恢复、容差/状态等 IPC，转成 Navex 的 `Plan.Create/GetInfo/Release` 与 `Move.To/Stop/SetPaused`。多数寻路消费方不需要改任何代码。 |
+| `vnavmesh` 运行状态语义 | `Path.IsRunning` 把刚由 `Path.MoveTo` 创建、仍在 Navex `Planning(1)` 阶段的当前计划也视为运行中，下一帧过渡到 `Moving(3)` 期间不会出现“未运行”的假空窗。修复 GatherBuddy Reborn 7.5.0.4 等在高频帧循环中误判路径已停止、不断取消并重发同一条路线而原地不动的问题；实机已能沿 Navex 路线移动并采集。 |
 | `Ariadne.*` 基础兼容 | 提供状态、查询、寻路、跟随路径与 SimpleMove 等常用接口，使只调 `Ariadne.*` 的基础消费方能落到 Navex；不提供 Ariadne 的高级专属特性（见限制）。 |
 | `MappingTheRealm.*`（API 9）高层兼容 | 实现 `PathTo`、`PathToTerritory`、`PathToArea`、`PathToAllowPartial`、`PathToInteractable*`、`PathToEnpc`、`PathToNearestEobj`、`FollowObject`、`CanReach`、`FindClosestDestination` 及状态/版本门。路线模型、跨区、交互回退都在本桥内。 |
 | 身份占位插件 | 两个极小的伴随 DLL，InternalName 分别为 `vnavmesh`、`MappingTheRealm`。它们只输出一行加载日志，不注册 IPC、不寻路、不移动，专门满足 QST/ADT 等按“已加载插件”检查依赖的逻辑。 |
@@ -368,7 +369,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 8. 本发布不附带自研寻路算法；所有移动依赖 Navex，所有跨区依赖 Lifestream。请遵守 FFXIV 用户协议及第三方插件相关规定，自行评估使用风险。
 9. **主城自动加速只跟随 NavexBridge 管理的移动**：手动走路、其他插件绕过本桥直接调用 Navex 的移动不会触发。自动速行依赖职业已学会 Peloton；8 yalm 距离门槛、城市范围和脱战/步行条件是为节省冷却而设的近似策略，不保证每个城区每一步都使用加速。
 
-**验证状态：** 当前版本编译通过，0 警告 0 错误。实机日志已验证本桥的 vnavmesh/MappingTheRealm IPC 接入、身份占位加载、同城以太网换乘、Partial 交互端点利用，以及自动上坐骑后由 Navex Hybrid 连续 Takeoff/Fly 并到达目标（约 26.3 秒、493 yalm）。主城枢纽中转已通过内嵌目录全量解析与 140 → 131 路径模拟；主城自动冲刺/速行已通过 API15 编译和内嵌目录检查（20 个带城内以太网的城市/城区）。这两个新增功能建议在游戏内实测确认；如遇到问题请附 `/xllog` 中的 `NavexBridge` 日志。
+**验证状态：** 当前版本编译通过，0 警告 0 错误。实机日志已验证本桥的 vnavmesh/MappingTheRealm IPC 接入、身份占位加载、同城以太网换乘、Partial 交互端点利用，以及自动上坐骑后由 Navex Hybrid 连续 Takeoff/Fly 并到达目标（约 26.3 秒、493 yalm）。另已实机验证 GatherBuddy Reborn 7.5.0.4：`Path.IsRunning` 在 `Planning` 阶段返回运行中后，同一条路线不再每帧重启，角色沿 Navex 移动到目标并继续自动采集。主城枢纽中转已通过内嵌目录全量解析与 140 → 131 路径模拟；主城自动冲刺/速行已通过 API15 编译和内嵌目录检查（20 个带城内以太网的城市/城区）。这两个新增功能建议在游戏内实测确认；如遇到问题请附 `/xllog` 中的 `NavexBridge` 日志。
 
 ---
 
@@ -386,6 +387,7 @@ MTR 的高层接口大量依赖它自带的离线地图快照。本桥不引用�
 | QST 显示“正在步行”但角色站着不动 | 根因：玩家步行时拿到 Hybrid 计划，Navex 停在 `Takeoff`（日志 `state=3 ... action=3`）却不会自己召唤坐骑。自动上坐骑启用后应在日志看到 `Hybrid route needs a mount` → `Auto-mount: UseAction(GeneralAction 9)` → `Mount summoned after...`；若上坐骑失败会自动 `falling back to Ground`。若仍停住，检查是否加载了旧 DLL，或把该段日志发来。 |
 | 主城内自动移动没有用冲刺/速行 | 自动加速只在有城内以太网的城市/城区、Navex `state=Moving`、步行、脱战、终点直线距离≥8 yalm 时触发；速行还要求当前职业已学会 Peloton。检查 `/nxb` 两个开关是否开启，以及 `/xllog` 的 `City speed active` / `City speed: used ...`。技能冷却中不会重复使用。 |
 | 移动被打断/路线乱跳 | 同一时刻只能有一个移动。其他插件或 Navex 自身 UI 发的新移动会覆盖；停止其他自动任务后再试。 |
+| GatherBuddy Reborn 一直显示“正在生成路径/统计”，角色原地不动 | Navex `Move.To` 返回后的首帧计划是 `Planning(1)`，尚不是 `Moving(3)`。旧版 `vnavmesh.Path.IsRunning` 把 `Planning` 当作未运行，GBR 因而每帧取消并重新规划同一条路线。1.0.0 最终构建已将 `Planning` 纳入运行中判定；请确认加载的是最新 DLL，重载后启动采集即可。 |
 | 想调试 | `/nxb` 看状态；`/xllog` 过滤 `NavexBridge`；日志关键字：`loaded.`、`MTR offline placement index ready`、`MTR offline aetheryte index ready`、`Gateway aetheryte`、`City aethernet`、`Trying aethernet route`、`Navex returned a partial route`、`MTR route ... failed`。 |
 
 ---

@@ -13,5 +13,5 @@
     "MappingTheRealm",
     "IPC"
   ],
-  "Changelog": "1.0.0: first public release by Xxqt. Unified vnavmesh/Ariadne/MappingTheRealm compatibility over Navex; identity presences and one-package installer; offline ENPC/EOBJ and aetheryte catalogs; partial-route interaction fallback; auto-mount; main-city gateway transfers; automatic city Sprint and Peloton."
+  "Changelog": "1.0.0: first public release by Xxqt. Unified vnavmesh/Ariadne/MappingTheRealm compatibility over Navex; identity presences and one-package installer; offline ENPC/EOBJ and aetheryte catalogs; partial-route interaction fallback; auto-mount before Navex readiness; main-city gateway transfers; automatic city Sprint and Peloton; vnavmesh Path.IsRunning treats Navex Planning as running, fixing GatherBuddy per-frame route restarts."
 }

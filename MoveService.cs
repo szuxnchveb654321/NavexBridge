@@ -9,6 +9,7 @@ internal sealed class MoveService
     private const int StateReady = 2;
     private const int StateMoving = 3;
     private const int StatePaused = 4;
+    private const int StatePlanning = 1;
 
     private readonly NavexIpc _navex;
 
@@ -42,6 +43,10 @@ internal sealed class MoveService
             return false;
 
         var state = _navex.PlanGetInfo(id).State;
-        return state is StateReady or StateMoving or StatePaused;
+        // Move.To hands back a plan before Navex's move executor transitions it
+        // from Planning to Moving. Consumers such as GatherBuddy ask
+        // Path.IsRunning immediately after MoveTo; if Planning is reported as
+        // "not running", they cancel and replace the same route every frame.
+        return state is StatePlanning or StateReady or StateMoving or StatePaused;
     }
 }

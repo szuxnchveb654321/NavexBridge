@@ -25,8 +25,9 @@
 - 静态交互点精确坐标不可达（`PathStatus=Partial`）时：Hybrid 失败再试 Ground；利用 Navex 的最远可达 Partial 端点，或在目标附近做环形采样和可达性探测，最低回退半径 3.0 yalm。
 - 自动上坐骑：MTR Hybrid 路线可在框架线程使用坐骑轮盘（GeneralAction 9）召唤坐骑，超时或失败则降级 Ground，避免 Navex 在 `Takeoff` 无限等待。请求移动时**先上坐骑、再等待 Navex 网格/寻路就绪**；构建期间只上坐骑并原地等待，不发送任何移动指令，就绪后才开始寻路移动。
 - 主城自动加速：NavexBridge 管理的 Navex 移动处于 `Moving` 时，在城市/城区步行、脱战且终点直线距离至少 8 yalm 的条件下自动使用 **冲刺**（GeneralAction 4）与 **速行 Peloton**（Action 7557，仅适用职业生效）；冷却完成后仍在移动会自动再次使用。手动走路及绕过本桥的移动不触发。
+- vnavmesh 运动状态语义：`Path.MoveTo` 后 Navex 计划会短暂处于 `Planning(1)`，下一帧才变为 `Moving(3)`。本桥的 `Path.IsRunning` 现在把 `Planning` 也视为运行中，修复 GatherBuddy Reborn 等消费方在 `MoveTo` 后立即检查时误判“未在寻路”、每帧取消并重启同一条路线的问题。实机验证 GatherBuddy Reborn 7.5.0.4 能沿 Navex 移动并完成自动采集。
 
 ### 验证与已知限制
 
-- 本版本源码编译通过（0 警告 0 错误）。实机日志已验证 IPC 接入、身份占位加载、同城换乘、Partial 交互端点与自动上坐骑飞行到达；主城枢纽中转、自动冲刺/速行已通过离线检查/编译，建议升级后在游戏内确认。
+- 本版本源码编译通过（0 警告 0 错误）。实机日志已验证：IPC 接入、身份占位加载、同城换乘、Partial 交互端点、自动上坐骑后由 Navex Hybrid 飞行到达，以及 GatherBuddy Reborn 7.5.0.4 经 `vnavmesh.Path.*` 沿 Navex 移动并完成自动采集；主城枢纽中转、自动冲刺/速行已通过离线检查/编译，建议升级后在游戏内确认。
 - 高层 MTR 兼容为独立近似实现，不包含原版完整代价模型、已解锁/金币、修理商、住宅地块、任务状态等；详细的接口覆盖、限制与排错见 README。
